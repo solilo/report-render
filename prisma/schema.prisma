@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,4 +5,60 @@ generator client {
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
+}
+
+model Project {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  reports   Report[]
+  @@map("projects")
+}
+
+model Report {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  description String?
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id])
+  versions    Version[]
+  tagsToReports TagToReports[]
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  @@index([projectId])
+  @@index([createdAt])
+  @@map("reports")
+}
+
+model Version {
+  id          String   @id @default(cuid())
+  reportId    String
+  report      Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  version     Int
+  content     String
+  contentType String
+  commitMsg   String?
+  createdAt   DateTime @default(now())
+  @@unique([reportId, version])
+  @@index([reportId])
+  @@map("versions")
+}
+
+model Tag {
+  id               String            @id @default(cuid())
+  name             String            @unique
+  color            String?
+  tagsToReports    TagToReports[]
+  @@map("tags")
+}
+
+model TagToReports {
+  tagId    String
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  reportId String
+  report   Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  @@id([tagId, reportId])
+  @@map("tag_to_reports")
 }
