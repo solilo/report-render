@@ -5,9 +5,9 @@
 **Goal:** 构建一个支持上传/更新 Markdown 或 HTML 的内容渲染服务，用于展示 AI 调研报告
 
 **访问权限：**
-- 默认首页展示报告列表 + 上传入口（无需登录）
-- 任何人都可以上传报告（无需登录）
-- 删除报告需要管理员密码
+- 所有功能默认公开，无需登录
+- 登录/未登录的区别仅在于：报告卡片是否显示"删除"按钮
+- 删除操作需要验证管理员密码
 
 **Architecture:** Next.js 14 App Router 全栈应用，使用 Prisma ORM 支持 SQLite/MySQL 切换，完整 Markdown 渲染（LaTeX、Mermaid）
 
@@ -191,13 +191,13 @@ Run: `git add . && git commit -m "feat: configure environment variables and admi
 
 ---
 
-### Task 4: 创建基础布局和 UI 组件
+### Task 4: 创建基础布局和 UI 组件（含登录按钮）
 
 **Files:**
 - Create: `app/layout.tsx`, `app/(public)/layout.tsx`
 - Create: `components/ui/button.tsx`, `components/ui/input.tsx`, `components/ui/card.tsx`
 
-**Step 1: 安装 shadcn/ui**
+**Step 1: 安装 shadcn/ui
 
 Run: `npx shadcn@latest init -y`
 
@@ -210,16 +210,69 @@ Expected: UI 组件生成完成
 创建 `app/(public)/layout.tsx`:
 
 ```typescript
+'use client'
+
+import Link from 'next/link'
+import { useState, useEffect } from 'react'
+
 export default function PublicLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/admin/auth')
+      .then(r => r.json())
+      .then(data => setIsLoggedIn(data.authenticated))
+  }, [])
+
+  const handleLogin = async () => {
+    const password = prompt('请输入管理员密码：')
+    if (!password) return
+
+    const res = await fetch('/api/admin/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+
+    if (res.ok) {
+      setIsLoggedIn(true)
+      window.location.reload()
+    } else {
+      alert('密码错误')
+    }
+  }
+
+  const handleLogout = async () => {
+    await fetch('/api/admin/logout', { method: 'POST' })
+    setIsLoggedIn(false)
+    window.location.reload()
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
-        <div className="container mx-auto px-4 py-4">
-          <h1 className="text-2xl font-bold">AI 调研报告</h1>
+        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+          <Link href="/">
+            <h1 className="text-2xl font-bold">AI 调研报告</h1>
+          </Link>
+          <div className="flex gap-4 items-center">
+            <Link href="/upload" className="px-4 py-2 bg-primary text-primary-foreground rounded">
+              上传报告
+            </Link>
+            {isLoggedIn ? (
+              <button onClick={handleLogout} className="text-sm text-muted-foreground">
+                退出登录
+              </button>
+            ) : (
+              <button onClick={handleLogin} className="text-sm text-muted-foreground">
+                管理员登录
+              </button>
+            )}
+          </div>
         </div>
       </header>
       <main className="container mx-auto px-4 py-8">
@@ -657,13 +710,14 @@ Run: `git add . && git commit -m "feat: add /api/reports/[slug] endpoints"`
 
 ---
 
-### Task 10: 实现管理员认证 API
+### Task 10: 实现管理员认证 API（含登出）
 
 **Files:**
 - Create: `app/api/admin/auth/route.ts`
+- Create: `app/api/admin/logout/route.ts`
 - Create: `lib/admin.ts`
 
-**Step 1: 创建认证工具**
+**Step 1: 创建认证工具
 
 创建 `lib/admin.ts`:
 
@@ -723,7 +777,21 @@ export async function GET() {
 }
 ```
 
-**Step 3: 测试认证**
+**Step 3: 创建登出 API**
+
+创建 `app/api/admin/logout/route.ts`:
+
+```typescript
+import { NextResponse } from 'next/server'
+import { clearAdminSession } from '@/lib/admin'
+
+export async function POST() {
+  await clearAdminSession()
+  return NextResponse.json({ success: true })
+}
+```
+
+**Step 4: 测试认证
 
 Run:
 ```bash
@@ -741,13 +809,13 @@ Run: `git add . && git commit -m "feat: add admin authentication API"`
 
 ## 前端页面
 
-### Task 11: 实现报告列表页（含上传入口）
+### Task 11: 实现报告列表页（含上传入口和条件删除）
 
 **Files:**
 - Create: `app/(public)/page.tsx`
 - Create: `components/ReportList.tsx`
 
-**Step 1: 创建报告列表组件
+**Step 1: 创建报告列表组件（含条件删除）
 
 创建 `components/ReportList.tsx`:
 
@@ -770,17 +838,42 @@ interface Report {
 export function ReportList() {
   const [reports, setReports] = useState<Report[]>([])
   const [filter, setFilter] = useState('')
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
 
   useEffect(() => {
     fetch('/api/reports')
       .then(r => r.json())
       .then(data => setReports(data.reports))
+
+    fetch('/api/admin/auth')
+      .then(r => r.json())
+      .then(data => setIsLoggedIn(data.authenticated))
   }, [])
 
   const filtered = reports.filter(r =>
     r.title.toLowerCase().includes(filter.toLowerCase()) ||
     r.description?.toLowerCase().includes(filter.toLowerCase())
   )
+
+  const handleDelete = async (slug: string, e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    const password = prompt('请输入管理员密码：')
+    if (!password) return
+
+    const res = await fetch(`/api/reports/${slug}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminPassword: password }),
+    })
+
+    if (res.ok) {
+      setReports(reports.filter(r => r.slug !== slug))
+    } else {
+      alert('密码错误')
+    }
+  }
 
   return (
     <div>
@@ -801,8 +894,8 @@ export function ReportList() {
       </div>
       <div className="grid gap-4">
         {filtered.map(report => (
-          <Link key={report.id} href={`/report/${report.slug}`}>
-            <div className="p-4 border rounded hover:bg-muted cursor-pointer">
+          <Link key={report.id} href={`/report/${report.slug}`} className="block">
+            <div className="p-4 border rounded hover:bg-muted cursor-pointer relative">
               <h2 className="text-xl font-semibold">{report.title}</h2>
               {report.description && (
                 <p className="text-muted-foreground mt-2">{report.description}</p>
@@ -814,6 +907,14 @@ export function ReportList() {
                   </span>
                 ))}
               </div>
+              {isLoggedIn && (
+                <button
+                  onClick={(e) => handleDelete(report.slug, e)}
+                  className="absolute top-4 right-4 px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600"
+                >
+                  删除
+                </button>
+              )}
             </div>
           </Link>
         ))}
@@ -945,87 +1046,7 @@ Run: `git add . && git commit -m "feat: add report detail page with version sele
 
 ---
 
-### Task 13: 实现管理员登录页面
-
-**Files:**
-- Create: `app/admin/login/page.tsx`
-- Create: `app/admin/layout.tsx`
-
-**Step 1: 创建管理后台布局**
-
-创建 `app/admin/layout.tsx`:
-
-```typescript
-import { redirect } from 'next/navigation'
-
-export default async function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  // 这里需要用 middleware 或在客户端检查
-  return <div>{children}</div>
-}
-```
-
-**Step 2: 创建登录页面**
-
-创建 `app/admin/login/page.tsx`:
-
-```typescript
-'use client'
-
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-
-export default function AdminLoginPage() {
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const router = useRouter()
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const res = await fetch('/api/admin/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    })
-
-    if (res.ok) {
-      router.push('/admin')
-    } else {
-      setError('密码错误')
-    }
-  }
-
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <form onSubmit={handleSubmit} className="w-full max-w-md p-6 border rounded-lg">
-        <h1 className="text-2xl font-bold mb-4">管理员登录</h1>
-        {error && <p className="text-red-500 mb-4">{error}</p>}
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="输入密码"
-          className="w-full px-4 py-2 border rounded mb-4"
-        />
-        <button type="submit" className="w-full py-2 bg-primary text-primary-foreground rounded">
-          登录
-        </button>
-      </form>
-    </div>
-  )
-}
-```
-
-**Step 3: Commit**
-
-Run: `git add . && git commit -m "feat: add admin login page"`
-
----
-
-### Task 14: 实现上传页面（公开，无需登录）
+### Task 13: 实现上传页面（公开，无需登录）
 
 **Files:**
 - Create: `app/(public)/upload/page.tsx`
@@ -1199,157 +1220,24 @@ Run: `git add . && git commit -m "feat: add upload page with drag-and-drop"`
 
 ---
 
-### Task 15: 实现管理后台首页（仅删除功能）
-
-**Files:**
-- Create: `app/admin/page.tsx`
-- Create: `components/AdminReportList.tsx`
-
-**Step 1: 创建管理报告列表组件（仅删除）
-
-创建 `components/AdminReportList.tsx`:
-
-```typescript
-'use client'
-
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
-
-interface Report {
-  id: string
-  slug: string
-  title: string
-  createdAt: string
-  versions: { version: number }[]
-}
-
-export function AdminReportList() {
-  const [reports, setReports] = useState<Report[]>([])
-
-  useEffect(() => {
-    fetch('/api/reports')
-      .then(r => r.json())
-      .then(data => setReports(data.reports))
-  }, [])
-
-  const handleDelete = async (slug: string) => {
-    const password = prompt('请输入管理员密码：')
-    if (!password) return
-
-    const res = await fetch(`/api/reports/${slug}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adminPassword: password }),
-    })
-
-    if (res.ok) {
-      setReports(reports.filter(r => r.slug !== slug))
-    } else {
-      alert('密码错误或删除失败')
-    }
-  }
-
-  return (
-    <div>
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold">报告管理</h2>
-        <p className="text-muted-foreground">删除报告需要管理员密码</p>
-      </div>
-
-      <div className="space-y-2">
-        {reports.map(report => (
-          <div key={report.id} className="flex items-center justify-between p-4 border rounded">
-            <div>
-              <h3 className="font-semibold">{report.title}</h3>
-              <p className="text-sm text-muted-foreground">
-                /report/{report.slug} · {report.versions.length} 个版本
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Link
-                href={`/report/${report.slug}`}
-                className="px-3 py-1 border rounded text-sm"
-                target="_blank"
-              >
-                查看
-              </Link>
-              <button
-                onClick={() => handleDelete(report.slug)}
-                className="px-3 py-1 bg-red-500 text-white rounded text-sm"
-              >
-                删除
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-```
-
-**Step 2: 创建管理首页**
-
-创建 `app/admin/page.tsx`:
-
-```typescript
-import { AdminReportList } from '@/components/AdminReportList'
-
-export default function AdminPage() {
-  return (
-    <div className="py-8">
-      <h1 className="text-3xl font-bold mb-6">管理后台</h1>
-      <AdminReportList />
-    </div>
-  )
-}
-```
-
-**Step 3: Commit**
-
-Run: `git add . && git commit -m "feat: add admin dashboard with report management"`
-
----
-
 ## 收尾工作
 
-### Task 16: 添加中间件保护管理路由
+### Task 14: 添加报告详情页的删除按钮（可选）
 
 **Files:**
-- Create: `middleware.ts`
+- Modify: `components/ReportViewer.tsx`
 
-**Step 1: 创建中间件**
+**Step 1: 添加删除功能到详情页**
 
-创建 `middleware.ts`:
-
-```typescript
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
-
-export async function middleware(request: NextRequest) {
-  const isAdmin = request.cookies.get('admin_session')?.value === 'true'
-
-  if (request.nextUrl.pathname.startsWith('/admin')) {
-    if (!isAdmin && request.nextUrl.pathname !== '/admin/login') {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
-    }
-  }
-
-  return NextResponse.next()
-}
-
-export const config = {
-  matcher: '/admin/:path*',
-}
-```
+更新 `components/ReportViewer.tsx`，在登录状态下显示删除按钮。
 
 **Step 2: Commit**
 
-Run: `git add . && git commit -m "feat: add middleware to protect admin routes"`
+Run: `git add . && git commit -m "feat: add delete button to report detail page"`
 
 ---
 
-### Task 17: 更新文档
+### Task 15: 更新文档
 
 **Files:**
 - Create: `README.md`
@@ -1444,7 +1332,7 @@ Run: `git add . && git commit -m "docs: add README"`
 
 ---
 
-### Task 18: 运行测试并最终检查
+### Task 16: 运行测试并最终检查
 
 **Files:**
 - Run: 所有测试
@@ -1461,13 +1349,16 @@ Run: `npm run dev`
 
 测试清单：
 - [ ] 访问首页，查看报告列表 + 上传按钮
-- [ ] 点击"上传报告"按钮，直接进入上传页（无需登录）
+- [ ] 未登录状态：报告卡片没有删除按钮
+- [ ] 点击 header 的"管理员登录"，输入正确密码
+- [ ] 登录后：报告卡片显示红色删除按钮
+- [ ] 点击删除，输入密码，成功删除报告
+- [ ] 点击"上传报告"，直接进入上传页（无需登录）
 - [ ] 上传一个 .md 文件，成功创建报告
 - [ ] 查看报告详情，验证 Markdown 渲染
 - [ ] 更新报告内容，检查版本切换
 - [ ] 测试标签筛选和搜索
-- [ ] 访问 /admin，输入错误密码删除报告（失败）
-- [ ] 输入正确密码删除报告（成功）
+- [ ] 点击"退出登录"，删除按钮消失
 
 **Step 3: 最终提交**
 
@@ -1478,8 +1369,8 @@ Run: `git add . && git commit -m "chore: final cleanup and testing complete"`
 ## 完成
 
 实施计划已完成！所有核心功能已实现：
-- 报告上传和展示
+- 报告上传和展示（无需登录）
 - Markdown/HTML 完整渲染
 - 版本管理
 - 标签和项目分组
-- 管理后台
+- 登录状态仅控制删除按钮显示

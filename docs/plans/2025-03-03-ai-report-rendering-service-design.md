@@ -23,10 +23,9 @@
 │  - /upload     - 上传报告（无需登录）                      │
 │  - /report/[slug] - 报告详情展示                          │
 │  - /report/[slug]/versions/[v] - 历史版本查看             │
+│  - /login      - 管理员登录（模态或独立页）                │
 │                                                          │
-│  管理页面:                                                │
-│  - /admin       - 报告管理（删除等，需密码）               │
-│  - /admin/login - 管理员登录                              │
+│  说明: 登录状态仅控制"删除"按钮的显示/隐藏
 └─────────────────────────────────────────────────────────┘
                           ↕ API
 ┌─────────────────────────────────────────────────────────┐
@@ -136,18 +135,21 @@ app/
 ├── (public)/
 │   ├── page.tsx              # 报告列表页（含上传入口）
 │   ├── upload/page.tsx       # 上传报告（公开）
+│   ├── login/page.tsx        # 管理员登录页
 │   ├── report/[slug]/
 │   │   ├── page.tsx          # 报告详情
 │   │   └── versions/[version]/
 │   │       └── page.tsx      # 历史版本
-│   └── layout.tsx
-├── admin/
-│   ├── page.tsx              # 管理后台（删除等操作）
-│   └── login/page.tsx        # 管理员登录
+│   └── layout.tsx            # 全局布局（含登录状态检查）
 └── api/
     ├── reports/route.ts      # GET, POST (公开)
     ├── reports/[slug]/route.ts  # GET, PUT, DELETE (DELETE需密码)
-    └── admin/auth/route.ts   # POST
+    └── admin/auth/route.ts   # POST 登录验证
+
+components/
+├── ReportCard.tsx            # 报告卡片（根据登录状态显示删除按钮）
+├── LoginModal.tsx            # 登录弹窗（可选）
+└── ...
 
 components/
 ├── ReportList.tsx            # 报告列表
@@ -165,26 +167,31 @@ components/
 ## 核心流程
 
 ### 上传报告（公开，无需登录）
-1. 访问 /upload 或点击首页"上传"按钮
-2. 解析文件名 → 生成 slug
-3. 提取标题和检测内容类型
-4. 选择项目、标签（可选）
-5. POST /api/reports
-6. 创建 Report + Version v1
-7. 跳转到 /report/[slug]
+1. 点击首页"上传"按钮 → 跳转 /upload
+2. 拖拽文件或粘贴内容
+3. 填写标题、描述、标签等
+4. 提交 → POST /api/reports
+5. 创建 Report + Version v1
+6. 跳转到报告详情页
 
 ### 更新报告（公开，无需登录）
-1. 访问报告详情，点击"更新"按钮
-2. 重新上传或修改内容
-3. PUT /api/reports/[slug]
-4. 创建新 Version (v+1)
-5. 旧版本保留，可查看/回滚
+1. 访问报告详情页
+2. 点击"更新"按钮
+3. 重新上传或修改内容
+4. 提交 → PUT /api/reports/[slug]
+5. 创建新 Version (v+1)
 
-### 删除报告（需管理员密码）
-1. 访问 /admin → Middleware 检查 session
-2. 无 session → 重定向 /admin/login
-3. 输入密码 → 验证配置中的 ADMIN_PASSWORD
-4. 成功 → 设置 session → 进入管理后台删除报告
+### 删除报告（需管理员登录）
+1. 报告卡片/详情页显示"删除"按钮（仅登录后可见）
+2. 点击删除 → 提示输入管理员密码
+3. 发送 DELETE /api/reports/[slug] + adminPassword
+4. 验证密码 → 删除或返回错误
+
+### 管理员登录
+1. 点击页面上的"登录"按钮（header 中）
+2. 输入密码 → POST /api/admin/auth
+3. 验证成功 → 设置 session cookie
+4. 页面刷新，显示删除按钮
 
 ## 配置管理
 
