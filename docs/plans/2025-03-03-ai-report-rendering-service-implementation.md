@@ -4,6 +4,11 @@
 
 **Goal:** 构建一个支持上传/更新 Markdown 或 HTML 的内容渲染服务，用于展示 AI 调研报告
 
+**访问权限：**
+- 默认首页展示报告列表 + 上传入口（无需登录）
+- 任何人都可以上传报告（无需登录）
+- 删除报告需要管理员密码
+
 **Architecture:** Next.js 14 App Router 全栈应用，使用 Prisma ORM 支持 SQLite/MySQL 切换，完整 Markdown 渲染（LaTeX、Mermaid）
 
 **Tech Stack:** Next.js 14, React, Tailwind CSS, Prisma, better-sqlite3/mysql2, react-markdown, KaTeX, Mermaid
@@ -627,6 +632,13 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { slug: string } }
 ) {
+  const { adminPassword } = await request.json()
+
+  // 验证管理员密码
+  if (adminPassword !== process.env.ADMIN_PASSWORD) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   await prisma.report.delete({ where: { slug: params.slug } })
 
   return NextResponse.json({ success: true })
@@ -729,13 +741,13 @@ Run: `git add . && git commit -m "feat: add admin authentication API"`
 
 ## 前端页面
 
-### Task 11: 实现报告列表页
+### Task 11: 实现报告列表页（含上传入口）
 
 **Files:**
 - Create: `app/(public)/page.tsx`
 - Create: `components/ReportList.tsx`
 
-**Step 1: 创建报告列表组件**
+**Step 1: 创建报告列表组件
 
 创建 `components/ReportList.tsx`:
 
@@ -772,13 +784,21 @@ export function ReportList() {
 
   return (
     <div>
-      <input
-        type="search"
-        placeholder="搜索报告..."
-        value={filter}
-        onChange={e => setFilter(e.target.value)}
-        className="w-full max-w-md px-4 py-2 border rounded mb-6"
-      />
+      <div className="flex justify-between items-center mb-6">
+        <input
+          type="search"
+          placeholder="搜索报告..."
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          className="w-full max-w-md px-4 py-2 border rounded"
+        />
+        <Link
+          href="/upload"
+          className="px-4 py-2 bg-primary text-primary-foreground rounded"
+        >
+          上传报告
+        </Link>
+      </div>
       <div className="grid gap-4">
         {filtered.map(report => (
           <Link key={report.id} href={`/report/${report.slug}`}>
@@ -1005,10 +1025,10 @@ Run: `git add . && git commit -m "feat: add admin login page"`
 
 ---
 
-### Task 14: 实现上传页面
+### Task 14: 实现上传页面（公开，无需登录）
 
 **Files:**
-- Create: `app/admin/upload/page.tsx`
+- Create: `app/(public)/upload/page.tsx`
 - Create: `components/UploadForm.tsx`
 
 **Step 1: 创建上传表单组件**
@@ -1158,7 +1178,7 @@ export function UploadForm() {
 
 **Step 2: 创建上传页面**
 
-创建 `app/admin/upload/page.tsx`:
+创建 `app/(public)/upload/page.tsx`:
 
 ```typescript
 import { UploadForm } from '@/components/UploadForm'
@@ -1179,13 +1199,13 @@ Run: `git add . && git commit -m "feat: add upload page with drag-and-drop"`
 
 ---
 
-### Task 15: 实现管理后台首页
+### Task 15: 实现管理后台首页（仅删除功能）
 
 **Files:**
 - Create: `app/admin/page.tsx`
 - Create: `components/AdminReportList.tsx`
 
-**Step 1: 创建管理报告列表组件**
+**Step 1: 创建管理报告列表组件（仅删除）
 
 创建 `components/AdminReportList.tsx`:
 
@@ -1213,22 +1233,27 @@ export function AdminReportList() {
   }, [])
 
   const handleDelete = async (slug: string) => {
-    if (!confirm('确定要删除这个报告吗？')) return
+    const password = prompt('请输入管理员密码：')
+    if (!password) return
 
-    await fetch(`/api/reports/${slug}`, { method: 'DELETE' })
-    setReports(reports.filter(r => r.slug !== slug))
+    const res = await fetch(`/api/reports/${slug}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminPassword: password }),
+    })
+
+    if (res.ok) {
+      setReports(reports.filter(r => r.slug !== slug))
+    } else {
+      alert('密码错误或删除失败')
+    }
   }
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6">
         <h2 className="text-2xl font-bold">报告管理</h2>
-        <Link
-          href="/admin/upload"
-          className="px-4 py-2 bg-primary text-primary-foreground rounded"
-        >
-          上传新报告
-        </Link>
+        <p className="text-muted-foreground">删除报告需要管理员密码</p>
       </div>
 
       <div className="space-y-2">
@@ -1340,11 +1365,12 @@ Run: `git add . && git commit -m "feat: add middleware to protect admin routes"`
 
 ## 功能特性
 
-- 支持 Markdown 和 HTML 文件上传
-- 完整的 Markdown 渲染（代码高亮、LaTeX 公式、Mermaid 图表）
-- 版本管理和历史查看
-- 标签和项目分组
-- 响应式设计
+- **免登录访问** - 默认公开，任何人都可以查看和上传
+- **简单上传** - 拖拽或粘贴 Markdown/HTML 内容
+- **完整渲染** - 代码高亮、LaTeX 公式、表格、任务列表
+- **版本管理** - 每次更新保留历史版本
+- **标签和项目** - 方便组织和筛选
+- **管理员删除** - 需要密码才能删除报告
 
 ## 快速开始
 
@@ -1434,13 +1460,14 @@ Expected: 所有测试通过
 Run: `npm run dev`
 
 测试清单：
-- [ ] 访问首页，查看报告列表
-- [ ] 访问 /admin/login，使用配置的密码登录
-- [ ] 访问 /admin/upload，上传一个 .md 文件
+- [ ] 访问首页，查看报告列表 + 上传按钮
+- [ ] 点击"上传报告"按钮，直接进入上传页（无需登录）
+- [ ] 上传一个 .md 文件，成功创建报告
 - [ ] 查看报告详情，验证 Markdown 渲染
 - [ ] 更新报告内容，检查版本切换
 - [ ] 测试标签筛选和搜索
-- [ ] 从管理后台删除报告
+- [ ] 访问 /admin，输入错误密码删除报告（失败）
+- [ ] 输入正确密码删除报告（成功）
 
 **Step 3: 最终提交**
 

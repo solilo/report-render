@@ -5,7 +5,12 @@
 
 ## 概述
 
-构建一个支持上传/更新 Markdown 或 HTML 的内容渲染服务，用于展示 AI 调研报告的总结呈现。团队协作场景，免登录公开访问，支持完整的 Markdown 渲染（LaTeX、Mermaid 图表）。
+构建一个支持上传/更新 Markdown 或 HTML 的内容渲染服务，用于展示 AI 调研报告的总结呈现。
+
+**访问权限：**
+- **默认/公开** - 直接访问首页查看报告列表，无需登录
+- **上传** - 任何人都可以上传报告，无需登录
+- **删除** - 需要管理员密码认证
 
 ## 整体架构
 
@@ -14,22 +19,21 @@
 │                      前端 (Next.js)                       │
 ├─────────────────────────────────────────────────────────┤
 │  公开页面:                                                │
-│  - /          - 报告列表（支持搜索、标签筛选、项目分组）    │
+│  - /          - 报告列表 + 上传入口（无需登录）            │
+│  - /upload     - 上传报告（无需登录）                      │
 │  - /report/[slug] - 报告详情展示                          │
 │  - /report/[slug]/versions/[v] - 历史版本查看             │
-│  - /report/[slug]/compare - 版本对比                      │
 │                                                          │
 │  管理页面:                                                │
-│  - /admin        - 管理后台（密码保护）                   │
-│  - /admin/upload - 上传/编辑报告                          │
-│  - /admin/reports - 报告管理（删除、发布）                 │
+│  - /admin       - 报告管理（删除等，需密码）               │
+│  - /admin/login - 管理员登录                              │
 └─────────────────────────────────────────────────────────┘
                           ↕ API
 ┌─────────────────────────────────────────────────────────┐
 │                    API Routes (Next.js)                  │
 ├─────────────────────────────────────────────────────────┤
-│  POST   /api/reports          - 创建报告                │
-│  PUT    /api/reports/[slug]   - 更新报告（新建版本）      │
+│  POST   /api/reports          - 创建报告（公开）          │
+│  PUT    /api/reports/[slug]   - 更新报告（公开）          │
 │  GET    /api/reports          - 获取报告列表             │
 │  GET    /api/reports/[slug]   - 获取报告详情             │
 │  GET    /api/reports/[slug]/versions - 获取版本列表      │
@@ -130,19 +134,19 @@ research-report.html  → /report/research-report
 ```
 app/
 ├── (public)/
-│   ├── page.tsx              # 报告列表页
+│   ├── page.tsx              # 报告列表页（含上传入口）
+│   ├── upload/page.tsx       # 上传报告（公开）
 │   ├── report/[slug]/
 │   │   ├── page.tsx          # 报告详情
 │   │   └── versions/[version]/
 │   │       └── page.tsx      # 历史版本
 │   └── layout.tsx
 ├── admin/
-│   ├── page.tsx              # 管理后台
-│   ├── login/page.tsx        # 登录
-│   └── upload/page.tsx       # 上传编辑
+│   ├── page.tsx              # 管理后台（删除等操作）
+│   └── login/page.tsx        # 管理员登录
 └── api/
-    ├── reports/route.ts      # GET, POST
-    ├── reports/[slug]/route.ts  # GET, PUT, DELETE
+    ├── reports/route.ts      # GET, POST (公开)
+    ├── reports/[slug]/route.ts  # GET, PUT, DELETE (DELETE需密码)
     └── admin/auth/route.ts   # POST
 
 components/
@@ -160,25 +164,27 @@ components/
 
 ## 核心流程
 
-### 上传报告
-1. 解析文件名 → 生成 slug
-2. 提取标题和检测内容类型
-3. 选择项目、标签（可选）
-4. POST /api/reports
-5. 创建 Report + Version v1
-6. 跳转到 /report/[slug]
+### 上传报告（公开，无需登录）
+1. 访问 /upload 或点击首页"上传"按钮
+2. 解析文件名 → 生成 slug
+3. 提取标题和检测内容类型
+4. 选择项目、标签（可选）
+5. POST /api/reports
+6. 创建 Report + Version v1
+7. 跳转到 /report/[slug]
 
-### 更新报告
-1. 重新上传或修改内容
-2. PUT /api/reports/[slug]
-3. 创建新 Version (v+1)
-4. 旧版本保留，可查看/回滚
+### 更新报告（公开，无需登录）
+1. 访问报告详情，点击"更新"按钮
+2. 重新上传或修改内容
+3. PUT /api/reports/[slug]
+4. 创建新 Version (v+1)
+5. 旧版本保留，可查看/回滚
 
-### 管理认证
+### 删除报告（需管理员密码）
 1. 访问 /admin → Middleware 检查 session
 2. 无 session → 重定向 /admin/login
 3. 输入密码 → 验证配置中的 ADMIN_PASSWORD
-4. 成功 → 设置 session → 进入管理后台
+4. 成功 → 设置 session → 进入管理后台删除报告
 
 ## 配置管理
 
