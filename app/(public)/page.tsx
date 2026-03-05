@@ -1,10 +1,10 @@
-export default function Home() {
+import { ReportList } from '@/components/ReportList'
+
+export default function HomePage() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">AI 调研报告渲染服务</h1>
-        <p className="text-muted-foreground">正在初始化...</p>
-      </div>
+    <div>
+      <h2 className="text-3xl font-bold mb-6">调研报告</h2>
+      <ReportList />
     </div>
   )
 }
