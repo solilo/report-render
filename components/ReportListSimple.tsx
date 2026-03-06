@@ -17,8 +17,15 @@ export function ReportListSimple() {
 
   const fetchReports = () => {
     fetch('/api/reports')
-      .then(r => r.json())
-      .then(data => setReports(data.reports))
+      .then(r => {
+        if (!r.ok) throw new Error('Failed to fetch reports')
+        return r.json()
+      })
+      .then(data => setReports(data.reports || []))
+      .catch(err => {
+        console.error('Error fetching reports:', err)
+        setReports([])
+      })
   }
 
   useEffect(() => {
@@ -27,6 +34,10 @@ export function ReportListSimple() {
     fetch('/api/admin/auth')
       .then(r => r.json())
       .then(data => setIsLoggedIn(data.authenticated))
+      .catch(err => {
+        console.error('Error checking auth:', err)
+        setIsLoggedIn(false)
+      })
   }, [])
 
   const filtered = reports.filter(r =>
