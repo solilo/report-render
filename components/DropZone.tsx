@@ -12,35 +12,47 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleFile = async (file: File) => {
-    const text = await file.text()
-    let title = file.name.replace(/\.(md|html)$/i, '')
-
-    // Try to extract first # heading
-    const match = text.match(/^#\s+(.+)$/m)
-    if (match) title = match[1]
-
-    const contentType = text.includes('<!DOCTYPE') || text.includes('<html') ? 'html' : 'markdown'
+    // Prevent race condition
+    if (isUploading) return
 
     setIsUploading(true)
-    const res = await fetch('/api/reports', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, content: text, contentType }),
-    })
+    try {
+      const text = await file.text()
+      let title = file.name.replace(/\.(md|html)$/i, '')
 
-    setIsUploading(false)
+      // Try to extract first # heading
+      const match = text.match(/^#\s+(.+)$/m)
+      if (match) title = match[1]
 
-    if (res.ok) {
-      alert('上传成功！')
-      onUploadSuccess()
-    } else {
+      const contentType = text.includes('<!DOCTYPE') || text.includes('<html') ? 'html' : 'markdown'
+
+      const res = await fetch('/api/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content: text, contentType }),
+      })
+
+      if (res.ok) {
+        alert('上传成功！')
+        onUploadSuccess()
+      } else {
+        alert('上传失败，请重试')
+      }
+    } catch (error) {
+      console.error('Upload error:', error)
       alert('上传失败，请重试')
+    } finally {
+      setIsUploading(false)
     }
   }
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
+
+    // Prevent race condition
+    if (isUploading) return
+
     const file = e.dataTransfer.files[0]
     if (file && (file.name.endsWith('.md') || file.name.endsWith('.html'))) {
       handleFile(file)
@@ -63,6 +75,9 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Prevent race condition
+    if (isUploading) return
+
     const file = e.target.files?.[0]
     if (file) handleFile(file)
   }
