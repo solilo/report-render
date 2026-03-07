@@ -38,3 +38,6 @@ prisma/dev.db-journal
 
 # Worktrees
 .worktrees/
+
+# Playwright MCP
+.playwright-mcp/
