@@ -59,14 +59,25 @@ export function generateSlug(filename: string): string {
   return result || 'untitled'
 }
 
-export async function ensureUniqueSlug(baseSlug: string): Promise<string> {
+export async function ensureUniqueSlug(title: string): Promise<string> {
   const { prisma } = await import('./db')
 
-  let slug = baseSlug
+  // Generate base slug from title
+  const baseSlug = generateSlug(title)
+
+  // Get current date in YYYY/MM/DD format
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+
+  // Build slug with date prefix: YYYY/MM/DD/title-slug
+  let slug = `${year}/${month}/${day}/${baseSlug}`
   let counter = 1
 
+  // Check if slug exists and append counter if needed
   while (await prisma.report.findUnique({ where: { slug } })) {
-    slug = `${baseSlug}-${counter}`
+    slug = `${year}/${month}/${day}/${baseSlug}-${counter}`
     counter++
   }
 

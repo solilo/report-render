@@ -1,69 +1,29 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, useEffect } from 'react'
 
 export default function PublicLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-
-  useEffect(() => {
-    fetch('/api/admin/auth')
-      .then(r => r.json())
-      .then(data => setIsLoggedIn(data.authenticated))
-  }, [])
-
-  const handleLogin = async () => {
-    const password = prompt('请输入管理员密码：')
-    if (!password) return
-
-    const res = await fetch('/api/admin/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    })
-
-    if (res.ok) {
-      setIsLoggedIn(true)
-      window.location.reload()
-    } else {
-      alert('密码错误')
-    }
-  }
-
-  const handleLogout = async () => {
-    await fetch('/api/admin/logout', { method: 'POST' })
-    setIsLoggedIn(false)
-    window.location.reload()
-  }
-
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <Link href="/">
-            <h1 className="text-2xl font-bold">AI 调研报告</h1>
+    <div className="min-h-screen bg-[#f8f9fa]">
+      <header className="bg-white border-b border-[#dadce0] sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-[#4285f4] rounded-lg flex items-center justify-center">
+              <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <h1 className="text-xl text-[#202124] font-medium">
+              report hub
+            </h1>
           </Link>
-          <div className="flex gap-4 items-center">
-            <Link href="/upload" className="px-4 py-2 bg-primary text-primary-foreground rounded">
-              上传报告
-            </Link>
-            {isLoggedIn ? (
-              <button onClick={handleLogout} className="text-sm text-muted-foreground">
-                退出登录
-              </button>
-            ) : (
-              <button onClick={handleLogin} className="text-sm text-muted-foreground">
-                管理员登录
-              </button>
-            )}
-          </div>
         </div>
       </header>
-      <main className="container mx-auto px-4 py-8">
+      <main>
         {children}
       </main>
     </div>

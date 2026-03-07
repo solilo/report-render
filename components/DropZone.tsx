@@ -12,7 +12,6 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleFile = async (file: File) => {
-    // Prevent race condition
     if (isUploading) return
 
     setIsUploading(true)
@@ -20,11 +19,27 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
       const text = await file.text()
       let title = file.name.replace(/\.(md|html)$/i, '')
 
-      // Try to extract first # heading
-      const match = text.match(/^#\s+(.+)$/m)
-      if (match) title = match[1]
-
       const contentType = text.includes('<!DOCTYPE') || text.includes('<html') ? 'html' : 'markdown'
+
+      // Extract title based on content type
+      if (contentType === 'html') {
+        // Try to extract from <title> tag
+        const titleMatch = text.match(/<title[^>]*>(.*?)<\/title>/i)
+        if (titleMatch && titleMatch[1].trim()) {
+          title = titleMatch[1].trim()
+        } else {
+          // Try to extract from first <h1> tag
+          const h1Match = text.match(/<h1[^>]*>(.*?)<\/h1>/i)
+          if (h1Match && h1Match[1].trim()) {
+            // Strip HTML tags from h1 content
+            title = h1Match[1].replace(/<[^>]+>/g, '').trim()
+          }
+        }
+      } else {
+        // For Markdown, try to extract first # heading
+        const match = text.match(/^#\s+(.+)$/m)
+        if (match) title = match[1]
+      }
 
       const res = await fetch('/api/reports', {
         method: 'POST',
@@ -33,7 +48,6 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
       })
 
       if (res.ok) {
-        alert('上传成功！')
         onUploadSuccess()
       } else {
         alert('上传失败，请重试')
@@ -50,7 +64,6 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
     e.preventDefault()
     setIsDragging(false)
 
-    // Prevent race condition
     if (isUploading) return
 
     const file = e.dataTransfer.files[0]
@@ -71,11 +84,12 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
   }
 
   const handleClick = () => {
-    fileInputRef.current?.click()
+    if (!isUploading) {
+      fileInputRef.current?.click()
+    }
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Prevent race condition
     if (isUploading) return
 
     const file = e.target.files?.[0]
@@ -88,9 +102,11 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onClick={handleClick}
-      className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-all ${
-        isDragging ? 'border-primary bg-primary/10 scale-[1.02]' : 'border-muted-foreground/30 hover:border-primary/50'
-      } ${isUploading ? 'opacity-50 cursor-not-allowed' : ''}`}
+      className={`
+        relative bg-white border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer transition-all duration-200
+        ${isDragging ? 'border-[#4285f4] bg-[#e8f0fe] scale-[1.01]' : 'border-[#dadce0] hover:border-[#4285f4] hover:bg-[#f8f9fa]'}
+        ${isUploading ? 'opacity-70 cursor-wait' : ''}
+      `}
     >
       <input
         ref={fileInputRef}
@@ -100,12 +116,43 @@ export function DropZone({ onUploadSuccess }: DropZoneProps) {
         onChange={handleFileChange}
         disabled={isUploading}
       />
-      <div className="space-y-3">
-        <div className="text-4xl">📄</div>
-        <p className="text-xl font-medium">
-          {isUploading ? '上传中...' : '拖拽 Markdown/HTML 文件到这里上传'}
-        </p>
-        <p className="text-sm text-muted-foreground">或点击选择文件</p>
+
+      {/* Icon */}
+      <div className="mb-6">
+        {isUploading ? (
+          <div className="w-20 h-20 mx-auto flex items-center justify-center">
+            <svg className="w-12 h-12 text-[#4285f4] animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+          </div>
+        ) : (
+          <div className="w-20 h-20 mx-auto bg-[#f1f3f4] rounded-full flex items-center justify-center">
+            <svg className="w-10 h-10 text-[#5f6368]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+        )}
+      </div>
+
+      {/* Title */}
+      <h3 className="text-lg text-[#202124] mb-2 font-medium">
+        {isUploading ? '上传中...' : '拖拽文件到此处上传'}
+      </h3>
+
+      {/* Subtitle */}
+      <p className="text-sm text-[#5f6368]">
+        支持 .md 和 .html 格式，或点击选择文件
+      </p>
+
+      {/* File type indicators */}
+      <div className="mt-6 flex justify-center gap-3">
+        <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#f1f3f4] text-xs text-[#5f6368]">
+          .md
+        </span>
+        <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#f1f3f4] text-xs text-[#5f6368]">
+          .html
+        </span>
       </div>
     </div>
   )

@@ -3,10 +3,13 @@ import { prisma } from '@/lib/db'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { slug: string } }
+  { params }: { params: { slug: string[] } }
 ) {
+  // Join the slug array to form the full slug path
+  const slug = params.slug.join('/')
+
   const report = await prisma.report.findUnique({
-    where: { slug: params.slug },
+    where: { slug },
     include: {
       project: true,
       tagsToReports: {
@@ -35,13 +38,16 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { slug: string } }
+  { params }: { params: { slug: string[] } }
 ) {
+  // Join the slug array to form the full slug path
+  const slug = params.slug.join('/')
+
   const body = await request.json()
   const { content, contentType, commitMsg } = body
 
   const report = await prisma.report.findUnique({
-    where: { slug: params.slug },
+    where: { slug },
     include: { versions: { orderBy: { version: 'desc' } } },
   })
 
@@ -71,8 +77,11 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { slug: string } }
+  { params }: { params: { slug: string[] } }
 ) {
+  // Join the slug array to form the full slug path
+  const slug = params.slug.join('/')
+
   const { adminPassword } = await request.json()
 
   // 验证管理员密码
@@ -80,7 +89,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  await prisma.report.delete({ where: { slug: params.slug } })
+  await prisma.report.delete({ where: { slug } })
 
   return NextResponse.json({ success: true })
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { generateSlug, ensureUniqueSlug } from '@/lib/slug'
+import { ensureUniqueSlug } from '@/lib/slug'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
@@ -59,9 +59,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json()
   const { title, content, contentType, description, projectName, tags } = body
 
-  // 生成唯一 slug
-  const baseSlug = generateSlug(title)
-  const slug = await ensureUniqueSlug(baseSlug)
+  // 生成唯一 slug (包含日期路径: YYYY/MM/DD/title-slug)
+  const slug = await ensureUniqueSlug(title)
 
   // 处理项目
   let project = null
