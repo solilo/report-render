@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { MarkdownRenderer } from './MarkdownRenderer'
+import { HtmlRenderer } from './HtmlRenderer'
 
 interface Version {
   id: string
@@ -143,99 +144,90 @@ export function ReportViewer({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen bg-[#f8f9fa]">
-      <div className="mx-auto px-4 sm:px-6 lg:px-8 py-8" style={{ maxWidth: '1600px' }}>
-        {/* Header */}
-        <div className="bg-white rounded-2xl shadow-sm border border-[#dadce0] p-6 mb-6">
-          <div className="flex flex-col gap-4">
-            {/* Title row */}
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="flex-1">
-                <h1 className="text-2xl sm:text-3xl text-[#202124] font-medium mb-2">
-                  {report.title}
-                </h1>
-                {report.description && (
-                  <p className="text-[#5f6368]">{report.description}</p>
-                )}
-              </div>
+      {/* Sticky header bar with report info */}
+      <div className="sticky top-0 z-40 bg-white border-b border-[#dadce0] shadow-sm">
+        <div className="mx-auto px-4 sm:px-6 lg:px-8 py-3" style={{ maxWidth: '1600px' }}>
+          <div className="flex items-center gap-4">
+            {/* Back button */}
+            <button
+              onClick={() => router.push('/')}
+              className="flex-shrink-0 p-2 hover:bg-[#f1f3f4] rounded-full transition-colors"
+              title="返回列表"
+            >
+              <svg className="w-5 h-5 text-[#5f6368]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+            </button>
 
-              {/* Actions */}
-              <div className="flex items-center gap-3">
-                {/* Version selector */}
-                {report.versions.length > 1 && (
-                  <select
-                    value={currentVersion || ''}
-                    onChange={(e) => setCurrentVersion(Number(e.target.value))}
-                    className="px-4 py-2 bg-white border border-[#dadce0] rounded-full text-[#202124] text-sm focus:outline-none focus:border-[#4285f4] focus:ring-2 focus:ring-[#4285f4] focus:ring-offset-2"
-                  >
-                    {report.versions.map(v => (
-                      <option key={v.id} value={v.version}>
-                        版本 {v.version}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                {/* Edit button */}
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="google-btn google-btn-secondary"
-                >
-                  <svg className="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                  编辑
-                </button>
-
-                {/* Delete button */}
-                <button
-                  onClick={handleDelete}
-                  disabled={isDeleting}
-                  className="google-btn google-btn-secondary text-red-600 hover:text-red-700 hover:bg-red-50"
-                >
-                  {isDeleting ? '删除中...' : '删除'}
-                </button>
-              </div>
+            {/* Report title */}
+            <div className="flex-1 min-w-0">
+              <h1 className="text-lg sm:text-xl font-medium text-[#202124] truncate">
+                {report.title}
+              </h1>
             </div>
 
             {/* Version info */}
             {version && (
-              <div className="flex items-center gap-2 text-sm text-[#5f6368]">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>版本 {version.version}</span>
-                <span>·</span>
-                <span>{new Date(version.createdAt).toLocaleString('zh-CN')}</span>
+              <div className="hidden sm:flex items-center gap-2 text-sm text-[#5f6368]">
+                <span>v{version.version}</span>
               </div>
             )}
+
+            {/* Actions */}
+            <div className="flex items-center gap-2">
+              {/* Version selector */}
+              {report.versions.length > 1 && (
+                <select
+                  value={currentVersion || ''}
+                  onChange={(e) => setCurrentVersion(Number(e.target.value))}
+                  className="px-3 py-1.5 bg-white border border-[#dadce0] rounded-full text-[#202124] text-xs focus:outline-none focus:border-[#4285f4] focus:ring-1 focus:ring-[#4285f4]"
+                >
+                  {report.versions.map(v => (
+                    <option key={v.id} value={v.version}>
+                      版本 {v.version}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Edit button */}
+              <button
+                onClick={() => setIsEditing(true)}
+                className="p-2 hover:bg-[#f1f3f4] rounded-full transition-colors"
+                title="编辑"
+              >
+                <svg className="w-5 h-5 text-[#5f6368]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+
+              {/* Delete button */}
+              <button
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="p-2 hover:bg-red-50 rounded-full transition-colors"
+                title={isDeleting ? '删除中...' : '删除'}
+              >
+                <svg className="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
+      </div>
 
-        {/* Content */}
+      {/* Content */}
+      <div className="mx-auto px-4 sm:px-6 lg:px-8 py-6" style={{ maxWidth: '1600px' }}>
         {version && (
-          <div className="bg-white rounded-2xl shadow-sm border border-[#dadce0] p-6 sm:p-8">
-            {version.contentType === 'html' ? (
-              <div
-                dangerouslySetInnerHTML={{ __html: version.content }}
-              />
-            ) : (
+          version.contentType === 'html' ? (
+            <HtmlRenderer html={version.content} />
+          ) : (
+            <div className="bg-white rounded-2xl shadow-sm border border-[#dadce0] p-6 sm:p-8">
               <MarkdownRenderer content={version.content} contentType={version.contentType as any} />
-            )}
-          </div>
+            </div>
+          )
         )}
-
-        {/* Back button */}
-        <div className="mt-6">
-          <button
-            onClick={() => router.push('/')}
-            className="inline-flex items-center gap-2 text-[#4285f4] hover:text-[#1a73e8] transition-colors"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            返回列表
-          </button>
-        </div>
       </div>
 
       {/* Edit Modal */}
