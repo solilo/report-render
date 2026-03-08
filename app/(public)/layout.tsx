@@ -24,7 +24,7 @@ export default function PublicLayout({
                 </svg>
               </div>
               <h1 className="text-xl text-[#202124] font-medium">
-                report hub
+                Report Hub
               </h1>
             </Link>
           </div>

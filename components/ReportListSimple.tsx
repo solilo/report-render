@@ -6,6 +6,7 @@ import Link from 'next/link'
 interface Version {
   version: number
   createdAt: string
+  contentType: 'markdown' | 'html'
 }
 
 interface Report {
@@ -129,6 +130,15 @@ export function ReportListSimple() {
                         <h3 className="font-medium text-[#202124] truncate group-hover:text-[#1a73e8] transition-colors">
                           {report.title}
                         </h3>
+                        {latestVersion && (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${
+                            latestVersion.contentType === 'markdown'
+                              ? 'bg-[#e6f4ea] text-[#1e8e3e]'
+                              : 'bg-[#fce8e6] text-[#d93025]'
+                          }`}>
+                            {latestVersion.contentType === 'markdown' ? 'Markdown' : 'HTML'}
+                          </span>
+                        )}
                         {showVersionBadge && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#e8f0fe] text-[#1a73e8] text-xs font-medium whitespace-nowrap">
                             v{latestVersion.version}

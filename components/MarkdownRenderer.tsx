@@ -6,7 +6,7 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import rehypeRaw from 'rehype-raw'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { github } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import 'katex/dist/katex.min.css'
 
 interface MarkdownRendererProps {
@@ -32,16 +32,17 @@ export function MarkdownRenderer({ content, contentType }: MarkdownRendererProps
       prose-strong:text-[#202124] prose-strong:font-semibold
       prose-em:text-[#5f6368]
       prose-code:text-[#d73a49] prose-code:bg-[#f6f8fa] prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-sm prose-code:font-mono prose-code:before:content-none prose-code:after:content-none
-      prose-pre:bg-[#1e1e1e] prose-pre:border prose-pre:border-[#30363d] prose-pre:rounded-lg prose-pre:shadow-lg
-      prose-blockquote:border-l-4 prose-blockquote:border-[#4285f4] prose-blockquote:bg-[#f8f9fa] prose-blockquote:py-4 prose-blockquote:px-6 prose-blockquote:my-6 prose-blockquote:rounded-r-lg prose-blockquote:not-italic
+      prose-pre:bg-[#f6f8fa] prose-pre:border prose-pre:border-[#e1e4e8] prose-pre:rounded-lg prose-pre:shadow-sm hover:prose-pre:shadow-md prose-pre:transition-shadow prose-pre:duration-200
+      prose-blockquote:border-l-4 prose-blockquote:border-[#4285f4] prose-blockquote:bg-[#f8fafc] prose-blockquote:py-3 prose-blockquote:px-5 prose-blockquote:my-6 prose-blockquote:rounded-r-lg prose-blockquote:not-italic prose-blockquote:border-opacity-70
       prose-ul:my-4 prose-ul:pl-6 prose-ul:space-y-2
       prose-ol:my-4 prose-ol:pl-6 prose-ol:space-y-2
       prose-li:text-[#202124] prose-li:marker:text-[#5f6368]
-      prose-table:my-6 prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-[#dadce0]
-      prose-thead:bg-[#f8f9fa]
-      prose-th:border prose-th:border-[#dadce0] prose-th:px-4 prose-th:py-3 prose-th:text-left prose-th:font-semibold prose-th:text-[#202124]
-      prose-td:border prose-td:border-[#dadce0] prose-td:px-4 prose-td:py-3 prose-td:text-[#202124]
-      prose-tr:nth-child-even:bg-[#f8f9fa]
+      prose-table:my-6 prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-[#e1e4e8] prose-table:rounded-lg prose-table:overflow-hidden prose-table:shadow-sm
+      prose-thead:bg-[#f6f8fa]
+      prose-th:border prose-th:border-[#e1e4e8] prose-th:px-4 prose-th:py-3 prose-th:text-left prose-th:font-semibold prose-th:text-[#202124] prose-th:bg-[#f1f3f4]
+      prose-td:border prose-td:border-[#e1e4e8] prose-td:px-4 prose-td:py-3 prose-td:text-[#202124]
+      prose-tr:nth-child-even:bg-[#f8fafc]
+      hover:prose-tr:bg-[#f6f8fa] prose-tr:transition-colors prose-tr:duration-150
       prose-img:rounded-lg prose-img:shadow-md prose-img:my-6
       prose-hr:border-[#dadce0] prose-hr:my-8
     ">
@@ -54,12 +55,15 @@ export function MarkdownRenderer({ content, contentType }: MarkdownRendererProps
             return !inline && match ? (
               <div className="relative group">
                 <SyntaxHighlighter
-                  style={vscDarkPlus}
+                  style={github}
                   language={match[1]}
                   PreTag="div"
                   customStyle={{
                     borderRadius: '0.5rem',
                     margin: '1rem 0',
+                    backgroundColor: '#f6f8fa',
+                    border: '1px solid rgba(225, 228, 232, 0.6)',
+                    padding: '1.25rem',
                   }}
                 >
                   {String(children).replace(/\n$/, '')}
